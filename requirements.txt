@@ -1,0 +1,7 @@
+﻿paho-mqtt
+pydantic
+pandas
+numpy
+scipy
+matplotlib
+pytest
