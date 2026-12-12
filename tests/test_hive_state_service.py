@@ -85,3 +85,42 @@ def test_multiple_devices_have_separate_states():
     assert state_1.device_id == "hive-01"
     assert state_2.device_id == "hive-02"
     assert state_1 is not state_2
+
+def test_telemetry_history_keeps_all_readings_in_order():
+    service = HiveStateService()
+
+    readings = [
+        {
+            "deviceId": "hive-01",
+            "timestampUtc": "2026-12-12T10:00:00Z",
+            "temperatureC": 33.5,
+            "humidityPct": 55.0,
+            "weightKg": 25.0,
+        },
+        {
+            "deviceId": "hive-01",
+            "timestampUtc": "2026-12-12T10:15:00Z",
+            "temperatureC": 34.0,
+            "humidityPct": 57.0,
+            "weightKg": 25.2,
+        },
+        {
+            "deviceId": "hive-01",
+            "timestampUtc": "2026-12-12T10:30:00Z",
+            "temperatureC": 38.0,
+            "humidityPct": 79.0,
+            "weightKg": 26.5,
+        },
+    ]
+
+    for reading in readings:
+        payload = TelemetryPayload.model_validate(reading)
+        service.update_telemetry(payload)
+
+    history = service.get_telemetry_history("hive-01")
+
+    assert len(history) == 3
+    assert history[0]["weightKg"] == 25.0
+    assert history[1]["weightKg"] == 25.2
+    assert history[2]["weightKg"] == 26.5
+    assert history[2]["temperatureC"] == 38.0

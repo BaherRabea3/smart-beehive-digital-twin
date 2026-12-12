@@ -108,3 +108,35 @@ def test_mqtt_actuators_state_updates_hive_state():
     assert state.actuators_state.fan == "ON"
     assert state.actuators_state.led == "OFF"
     assert state.actuators_state.last_command_id == "cmd-0001"
+
+def test_mqtt_client_can_analyze_received_telemetry():
+    client = MQTTClient()
+
+    readings = [
+        {
+            "deviceId": "hive-01",
+            "timestampUtc": "2026-12-12T10:00:00Z",
+            "temperatureC": 33.5,
+            "humidityPct": 55.0,
+            "weightKg": 25.0,
+        },
+        {
+            "deviceId": "hive-01",
+            "timestampUtc": "2026-12-12T10:15:00Z",
+            "temperatureC": 38.0,
+            "humidityPct": 79.0,
+            "weightKg": 26.5,
+        },
+    ]
+
+    for reading in readings:
+        client.handle_message(
+            topics.TELEMETRY_TOPIC,
+            json.dumps(reading),
+        )
+
+    result = client.analyze_hive("hive-01")
+
+    assert result["deviceId"] == "hive-01"
+    assert result["environment"]["status"] == "WARNING"
+    assert result["weight"]["status"] == "NORMAL"

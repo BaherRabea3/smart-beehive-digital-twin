@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 
 from twin_backend.models.hive_state import HiveState
@@ -26,6 +25,7 @@ class HiveStateService:
         state = self.get_state(payload.device_id)
 
         state.telemetry = payload
+        state.telemetry_history.append(payload)
         state.last_updated_utc = datetime.now(timezone.utc)
 
         return state
@@ -51,3 +51,11 @@ class HiveStateService:
         state.last_updated_utc = datetime.now(timezone.utc)
 
         return state
+
+    def get_telemetry_history(self, device_id: str) -> list[dict]:
+        state = self.get_state(device_id)
+
+        return [
+            reading.model_dump(by_alias=True, mode="json")
+            for reading in state.telemetry_history
+        ]

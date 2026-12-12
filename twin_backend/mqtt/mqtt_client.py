@@ -12,6 +12,7 @@ from twin_backend.models.schemas import (
     ActuatorsStatePayload,
 )
 from twin_backend.services.hive_state_service import HiveStateService
+from twin_backend.services.analysis_service import AnalysisService
 
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,7 @@ class MQTTClient:
         self.client.on_disconnect = self._on_disconnect
 
         self.state_service = HiveStateService()
+        self.analysis_service = AnalysisService(self.state_service)
 
         self.schemas = {
             topics.TELEMETRY_TOPIC: TelemetryPayload,
@@ -138,3 +140,6 @@ class MQTTClient:
     def disconnect(self):
         self.client.loop_stop()
         self.client.disconnect()
+
+    def analyze_hive(self, device_id):
+        return self.analysis_service.analyze_hive(device_id)
