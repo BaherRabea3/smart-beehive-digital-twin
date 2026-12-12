@@ -1,5 +1,6 @@
 
 import json
+from unittest.mock import Mock
 
 from twin_backend.mqtt.mqtt_client import MQTTClient
 from twin_backend.mqtt import topics
@@ -140,3 +141,67 @@ def test_mqtt_client_can_analyze_received_telemetry():
     assert result["deviceId"] == "hive-01"
     assert result["environment"]["status"] == "WARNING"
     assert result["weight"]["status"] == "NORMAL"
+
+
+def test_telemetry_automatically_publishes_assessment():
+    client = MQTTClient()
+    client.publish = Mock()
+
+    telemetry = {
+        "deviceId": "hive-01",
+        "timestampUtc": "2026-12-12T18:30:00Z",
+        "temperatureC": 38.0,
+        "humidityPct": 79.0,
+        "weightKg": 28.4,
+    }
+
+    client.handle_message(
+        topics.TELEMETRY_TOPIC,
+        json.dumps(telemetry),
+    )
+
+    client.publish.assert_any_call(
+        topics.PREDICTIONS_TOPIC,
+        client.analyze_hive("hive-01")["assessment"],
+    )
+
+
+def test_telemetry_automatically_publishes_alerts():
+    client = MQTTClient()
+    client.publish = Mock()
+
+    telemetry = {
+        "deviceId": "hive-01",
+        "timestampUtc": "2026-12-12T18:30:00Z",
+        "temperatureC": 38.0,
+        "humidityPct": 79.0,
+        "weightKg": 28.4,
+    }
+
+    sound = {
+        "deviceId": "hive-01",
+        "timestampUtc": "2026-12-12T18:30:02Z",
+        "scenario": "abnormal",
+        "dominantFrequencyHz": 360.0,
+        "spectralEnergy": 0.072361,
+        "soundLevel": 68.64,
+        "soundStatus": "ABNORMAL",
+    }
+
+    client.handle_message(
+        topics.SOUND_FEATURES_TOPIC,
+        json.dumps(sound),
+    )
+
+    client.handle_message(
+        topics.TELEMETRY_TOPIC,
+        json.dumps(telemetry),
+    )
+
+    result = client.analyze_hive("hive-01")
+
+    for alert in result["alerts"]:
+        client.publish.assert_any_call(
+            topics.ALERTS_TOPIC,
+            alert,
+        )

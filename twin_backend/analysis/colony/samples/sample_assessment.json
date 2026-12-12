@@ -1,0 +1,103 @@
+{
+  "input": {
+    "sensor_findings": [
+      {
+        "status": "WARNING",
+        "riskFactors": [
+          "HIGH_TEMPERATURE"
+        ],
+        "message": "Temperature is above the configured demo threshold.",
+        "observedValue": 34.2,
+        "threshold": 33.0,
+        "timestampUtc": "2026-12-12T18:31:00Z"
+      }
+    ],
+    "weight_findings": {
+      "status": "CRITICAL",
+      "riskFactors": [
+        "SUDDEN_WEIGHT_LOSS"
+      ],
+      "message": "Sudden weight loss.",
+      "observedValue": -1.8,
+      "threshold": -1.0,
+      "timestampUtc": "2026-12-12T18:31:00Z"
+    },
+    "sound_findings": {
+      "deviceId": "hive-01",
+      "timestampUtc": "2026-12-12T18:31:00Z",
+      "scenario": "abnormal",
+      "dominantFrequencyHz": 520.0,
+      "spectralEnergy": 3.4,
+      "soundStatus": "ABNORMAL"
+    }
+  },
+  "output": {
+    "assessment": {
+      "deviceId": "hive-01",
+      "timestampUtc": "2026-12-12T18:31:00Z",
+      "healthIndex": 27.0,
+      "colonyStatus": "CRITICAL",
+      "swarmingRisk": "HIGH",
+      "riskFactors": [
+        "HIGH_TEMPERATURE",
+        "SUDDEN_WEIGHT_LOSS",
+        "ABNORMAL_SOUND"
+      ],
+      "summary": "CRITICAL: HIGH_TEMPERATURE; SUDDEN_WEIGHT_LOSS; ABNORMAL_SOUND. Swarming risk HIGH (experimental heuristic)."
+    },
+    "alerts": [
+      {
+        "deviceId": "hive-01",
+        "timestampUtc": "2026-12-12T18:31:00Z",
+        "severity": "WARNING",
+        "alertType": "HIGH_TEMPERATURE",
+        "message": "High temperature inside the hive. Check ventilation; the fan may be turned on. (observed 34.2, threshold 33.0)",
+        "riskFactors": [
+          "HIGH_TEMPERATURE"
+        ]
+      },
+      {
+        "deviceId": "hive-01",
+        "timestampUtc": "2026-12-12T18:31:00Z",
+        "severity": "CRITICAL",
+        "alertType": "SUDDEN_WEIGHT_LOSS",
+        "message": "Sudden weight loss detected. Inspect the hive; possible swarming event. (observed -1.8, threshold -1.0)",
+        "riskFactors": [
+          "SUDDEN_WEIGHT_LOSS"
+        ]
+      },
+      {
+        "deviceId": "hive-01",
+        "timestampUtc": "2026-12-12T18:31:00Z",
+        "severity": "WARNING",
+        "alertType": "ABNORMAL_SOUND",
+        "message": "Abnormal synthetic sound features detected. Monitor the colony.",
+        "riskFactors": [
+          "ABNORMAL_SOUND"
+        ]
+      },
+      {
+        "deviceId": "hive-01",
+        "timestampUtc": "2026-12-12T18:31:00Z",
+        "severity": "CRITICAL",
+        "alertType": "POSSIBLE_SWARMING",
+        "message": "Possible swarming (experimental heuristic): inspect the hive.",
+        "riskFactors": [
+          "SUDDEN_WEIGHT_LOSS",
+          "ABNORMAL_SOUND"
+        ]
+      }
+    ],
+    "details": {
+      "componentScores": {
+        "temperature": 15,
+        "humidity": 0,
+        "weight": 30,
+        "acoustic": 28
+      },
+      "healthExplanation": "Experimental Health Index 27/100 -> CRITICAL. Deductions: HIGH_TEMPERATURE (-15), SUDDEN_WEIGHT_LOSS (-30), ABNORMAL_SOUND (-28).",
+      "swarmingExplanation": "Possible swarming (heuristic): sudden weight loss together with abnormal synthetic acoustic features.",
+      "ignoredFactors": []
+    }
+  }
+}

@@ -101,9 +101,23 @@ class MQTTClient:
 
         if state is not None:
             logger.info(
-                "Hive state updated for %s",
-                state.device_id,
-            )
+            "Hive state updated for %s",
+            state.device_id,
+        )
+
+        if topic == topics.TELEMETRY_TOPIC:
+            try:
+                result = self.analyze_and_publish(state.device_id)  
+                logger.info(
+                    "Colony analysis completed for %s. Health Index: %s",
+                    state.device_id,
+                    result["assessment"]["healthIndex"],
+                )
+            except Exception:
+                logger.exception(
+                    "Failed to analyze and publish colony assessment for %s",
+                    state.device_id,
+                )
 
         return validated_data
 
@@ -143,3 +157,21 @@ class MQTTClient:
 
     def analyze_hive(self, device_id):
         return self.analysis_service.analyze_hive(device_id)
+
+    def analyze_and_publish(self, device_id):
+        result = self.analyze_hive(device_id)
+
+        # Publish colony assessment
+        self.publish(
+            topics.PREDICTIONS_TOPIC,
+            result["assessment"],
+        )
+
+        # Publish generated alerts
+        for alert in result["alerts"]:
+            self.publish(
+                topics.ALERTS_TOPIC,
+                alert,
+            )
+
+        return result
