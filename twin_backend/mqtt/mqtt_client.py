@@ -3,6 +3,7 @@ import json
 import logging
 
 import paho.mqtt.client as mqtt
+from twin_backend.storage import database
 from pydantic import ValidationError
 
 from twin_backend.mqtt import topics
@@ -80,6 +81,21 @@ class MQTTClient:
             return data
 
         validated_data = schema.model_validate(data)
+
+                # Persist validated incoming data in SQLite
+        storage_data = validated_data.model_dump(
+            by_alias=True,
+            mode="json",
+        )
+
+        if topic == topics.TELEMETRY_TOPIC:
+            database.save_telemetry(storage_data)
+
+        elif topic == topics.SOUND_FEATURES_TOPIC:
+            database.save_sound_features(storage_data)
+
+        elif topic == topics.ACTUATORS_STATE_TOPIC:
+            database.save_actuator_state(storage_data)
 
         if topic == topics.TELEMETRY_TOPIC:
             state = self.state_service.update_telemetry(validated_data)
@@ -159,19 +175,25 @@ class MQTTClient:
         return self.analysis_service.analyze_hive(device_id)
 
     def analyze_and_publish(self, device_id):
+            
         result = self.analyze_hive(device_id)
+
+        # Save colony assessment
+        database.save_assessment(result["assessment"])
+
+        # Save and publish generated alerts
+        for alert in result["alerts"]:
+            database.save_alert(alert)
+
+            self.publish(
+                topics.ALERTS_TOPIC,
+                alert,
+            )
 
         # Publish colony assessment
         self.publish(
             topics.PREDICTIONS_TOPIC,
             result["assessment"],
         )
-
-        # Publish generated alerts
-        for alert in result["alerts"]:
-            self.publish(
-                topics.ALERTS_TOPIC,
-                alert,
-            )
 
         return result
