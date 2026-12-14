@@ -18,6 +18,8 @@ SoundScenario = Literal["normal", "abnormal", "simulated_swarming"]
 SoundStatus = Literal["NORMAL", "ABNORMAL"]
 AlertSeverity = Literal["WARNING", "CRITICAL"]
 ActuatorStateValue = Literal["ON", "OFF"]
+# Confirmed state may be UNKNOWN when the ESP32 has not reported any state yet.
+ConfirmedActuatorValue = Literal["ON", "OFF", "UNKNOWN"]
 DataMode = Literal["MOCK_SIMULATION", "BACKEND_LIVE"]
 CommandStatus = Literal["PENDING_ESP32_CONFIRMATION"]
 
@@ -50,7 +52,7 @@ class TelemetryPoint:
     temperature_c: float
     humidity_pct: float
     weight_kg: float
-    sequence: int
+    sequence: int | None = None
 
     def to_contract_dict(self) -> dict:
         return {
@@ -164,8 +166,8 @@ class ActuatorStateRecord:
 
     device_id: str
     timestamp_utc: str
-    fan: ActuatorStateValue
-    led: ActuatorStateValue
+    fan: ConfirmedActuatorValue
+    led: ConfirmedActuatorValue
     last_command_id: str | None = None
     confirmed_by_esp32: bool = True
 

@@ -114,6 +114,14 @@ def render_sound_analysis_section(snapshot: DashboardSnapshot) -> None:
         unsafe_allow_html=True,
     )
 
+    if snapshot.data_mode == "BACKEND_LIVE":
+        st.caption(
+            "Live mode: metric values are the stored synthetic sound features. "
+            "Waveform/FFT curves are regenerated from the stored scenario (fixed "
+            "seed) because plot arrays are not persisted, so they illustrate the "
+            "scenario and may differ slightly from the stored values."
+        )
+
     status_fg, _ = STATUS_COLORS.get(sound.sound_status, ("#334155", ""))
     cols = st.columns(4)
     with cols[0]:

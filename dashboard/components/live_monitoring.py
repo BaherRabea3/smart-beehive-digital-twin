@@ -140,7 +140,12 @@ def render_live_monitoring_section(snapshot: DashboardSnapshot) -> None:
     st.subheader("Live Monitoring")
     st.caption(
         f"Scenario: **{snapshot.scenario.label}** | "
-        f"Points shown: {len(snapshot.telemetry_history)} readings (15-min simulated intervals, UTC)."
+        f"Points shown: {len(snapshot.telemetry_history)} readings "
+        + (
+            "(15-min simulated intervals, UTC)."
+            if snapshot.data_mode == "MOCK_SIMULATION"
+            else "(latest stored readings, UTC)."
+        )
     )
 
     df = _telemetry_dataframe(snapshot.telemetry_history)

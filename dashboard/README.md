@@ -48,6 +48,18 @@ From the repository root:
 streamlit run dashboard/dashboard.py
 ```
 
+## Live Mode (Read-Only, SQLite)
+Select **Data Source → Live (read-only, SQLite)** in the sidebar. `dashboard/sqlite_provider.py`
+(`SQLiteReadOnlyProvider`) reads what the M3 backend persisted through the existing
+`twin_backend.storage.database` read functions. Run the backend (which writes to
+`smart_beehive.db`) in a separate process, then press **Refresh data**.
+
+- The dashboard never connects to MQTT/ESP32 and cannot send commands (`ControlService` does not exist yet).
+- Confirmed actuator state = latest stored `actuators/state` message, or `UNKNOWN` if none was received.
+- Risk factors are derived from the alerts stored with the same timestamp as the assessment.
+- Not persisted, so not shown in live mode: component deductions and detailed explanations.
+- Waveform/FFT curves are regenerated from the stored synthetic scenario (fixed seed) and labelled as such.
+
 ## Supported Simulation Scenarios
 1. **Normal** — Stable environmental/weight readings, normal synthetic sound (`220 Hz`), Health Index `100`, `HEALTHY`, Swarming Risk `LOW`, no alerts.
 2. **High Temperature** — Temperature rises to `38.4 °C` (`>= 36.0 °C`), Health Index `85`, `WARNING`, `HIGH_TEMPERATURE` alert, confirmed Fan `ON`.

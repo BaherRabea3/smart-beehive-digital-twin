@@ -29,51 +29,85 @@ from dashboard.components.overview import render_overview_section
 from dashboard.components.simulation_control import render_simulation_and_control_section
 from dashboard.components.sound_analysis import render_sound_analysis_section
 from dashboard.components.styles import inject_dashboard_styles, status_badge_html
-from dashboard.data_provider import DashboardDataProvider, MockDashboardDataProvider
+from dashboard.data_provider import (
+    DashboardDataProvider,
+    MockDashboardDataProvider,
+    NoLiveDataError,
+)
+from dashboard.sqlite_provider import SQLiteReadOnlyProvider
 from dashboard.mock_data import DEFAULT_DEVICE_ID, DEFAULT_SCENARIO_KEY
-from dashboard.models import SIMULATION_MODE_LABEL, ScenarioDefinition
+from dashboard.models import ScenarioDefinition
 
 _PROVIDER_SESSION_KEY = "m7_dashboard_provider"
+SOURCE_MOCK = "Mock Simulation"
+SOURCE_LIVE = "Live (read-only, SQLite)"
 
 
-def get_data_provider() -> DashboardDataProvider:
-    """Return the session-scoped DashboardDataProvider (Mock Mode first)."""
-    if _PROVIDER_SESSION_KEY not in st.session_state:
-        st.session_state[_PROVIDER_SESSION_KEY] = MockDashboardDataProvider()
-    return st.session_state[_PROVIDER_SESSION_KEY]
+def get_data_provider(source: str = SOURCE_MOCK) -> DashboardDataProvider:
+    """Return the session-scoped DashboardDataProvider for the chosen source."""
+    key = f"{_PROVIDER_SESSION_KEY}:{source}"
+    if key not in st.session_state:
+        st.session_state[key] = (
+            SQLiteReadOnlyProvider()
+            if source == SOURCE_LIVE
+            else MockDashboardDataProvider()
+        )
+    return st.session_state[key]
+
+
+def _render_source_selector() -> str:
+    """Render the data-source switch at the very top of the sidebar."""
+    st.sidebar.title("Smart Beehive Twin")
+    return st.sidebar.radio(
+        "Data Source",
+        options=[SOURCE_MOCK, SOURCE_LIVE],
+        index=0,
+        key="m7_data_source",
+        help=(
+            "Mock: deterministic simulation scenarios. Live: reads what the M3 "
+            "backend stored in SQLite. The dashboard never talks to MQTT/ESP32."
+        ),
+    )
 
 
 def _render_sidebar(
     provider: DashboardDataProvider,
 ) -> tuple[str, str, str]:
     """Render sidebar navigation, scenario selector, and view options."""
-    st.sidebar.title("Smart Beehive Twin")
+    is_live = provider.data_mode == "BACKEND_LIVE"
     st.sidebar.markdown(
-        status_badge_html(SIMULATION_MODE_LABEL, tone="WARNING"),
+        status_badge_html(provider.data_mode_label, tone="ON" if is_live else "WARNING"),
         unsafe_allow_html=True,
     )
-    st.sidebar.caption(
-        "Member 7 Dashboard — Mock data mode active until M3 backend read & "
-        "ControlService integration is finalized."
-    )
 
-    st.sidebar.divider()
-    st.sidebar.markdown("### Simulation Scenario")
+    selected_scenario = DEFAULT_SCENARIO_KEY
+    if is_live:
+        st.sidebar.caption(
+            "Read-only: shows data persisted by the M3 backend. Actuator "
+            "commands are disabled until M3 ControlService exists."
+        )
+        st.sidebar.button("Refresh data", key="m7_refresh_live", use_container_width=True)
+    else:
+        st.sidebar.caption(
+            "Mock data mode — deterministic scenarios for UI development and demos."
+        )
+        st.sidebar.divider()
+        st.sidebar.markdown("### Simulation Scenario")
 
-    scenarios: list[ScenarioDefinition] = provider.list_scenarios()
-    scenario_keys = [s.key for s in scenarios]
-    scenario_labels = {s.key: s.label for s in scenarios}
+        scenarios: list[ScenarioDefinition] = provider.list_scenarios()
+        scenario_keys = [s.key for s in scenarios]
+        scenario_labels = {s.key: s.label for s in scenarios}
 
-    selected_scenario = st.sidebar.selectbox(
-        "Select Scenario",
-        options=scenario_keys,
-        index=scenario_keys.index(DEFAULT_SCENARIO_KEY),
-        format_func=lambda key: scenario_labels[key],
-        key="m7_selected_scenario",
-    )
+        selected_scenario = st.sidebar.selectbox(
+            "Select Scenario",
+            options=scenario_keys,
+            index=scenario_keys.index(DEFAULT_SCENARIO_KEY),
+            format_func=lambda key: scenario_labels[key],
+            key="m7_selected_scenario",
+        )
 
-    active_def = next(s for s in scenarios if s.key == selected_scenario)
-    st.sidebar.caption(active_def.short_description)
+        active_def = next(s for s in scenarios if s.key == selected_scenario)
+        st.sidebar.caption(active_def.short_description)
 
     st.sidebar.divider()
     st.sidebar.markdown("### Display Options")
@@ -136,9 +170,17 @@ def main() -> None:
     )
     inject_dashboard_styles()
 
-    provider = get_data_provider()
+    source = _render_source_selector()
+    provider = get_data_provider(source)
     device_id, scenario_key, layout_mode = _render_sidebar(provider)
-    snapshot = provider.get_dashboard_snapshot(device_id=device_id, scenario=scenario_key)
+    try:
+        snapshot = provider.get_dashboard_snapshot(
+            device_id=device_id, scenario=scenario_key
+        )
+    except NoLiveDataError as error:
+        st.title("Smart Beehive Digital Twin — Monitoring & Visualization")
+        st.info(f"Waiting for backend data. {error}")
+        st.stop()
 
     _render_header(
         device_id=snapshot.device_id,

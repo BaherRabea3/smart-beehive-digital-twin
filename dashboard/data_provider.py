@@ -40,8 +40,21 @@ from dashboard.models import (
 )
 
 
+class NoLiveDataError(RuntimeError):
+    """Raised by a live provider when the backend has not produced the data yet."""
+
+
 class DashboardDataProvider(ABC):
     """Abstract interface separating dashboard UI rendering from data sourcing."""
+
+    @property
+    def supports_control(self) -> bool:
+        """Whether ``request_actuator_control`` is usable with this provider."""
+        return True
+
+    def _resolve_scenario(self, scenario: str) -> ScenarioDefinition:
+        """Return the scenario metadata shown for this snapshot."""
+        return get_scenario_definition(scenario)
 
     @property
     @abstractmethod
@@ -121,7 +134,7 @@ class DashboardDataProvider(ABC):
         scenario: str = DEFAULT_SCENARIO_KEY,
     ) -> DashboardSnapshot:
         """Assemble a complete dashboard snapshot from the provider methods."""
-        scenario_def = get_scenario_definition(scenario)
+        scenario_def = self._resolve_scenario(scenario)
         latest_state = self.get_latest_hive_state(device_id=device_id, scenario=scenario)
         telemetry_history = self.get_telemetry_history(device_id=device_id, scenario=scenario)
         assessment = self.get_latest_assessment(device_id=device_id, scenario=scenario)
@@ -297,6 +310,10 @@ class BackendIntegrationAdapter(DashboardDataProvider):
         self._analysis_service = analysis_service
         self._control_service = control_service
         self._sound_read_service = sound_read_service
+
+    @property
+    def supports_control(self) -> bool:
+        return False
 
     @property
     def data_mode(self) -> DataMode:
